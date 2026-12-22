@@ -39,33 +39,33 @@ const K_BOARD = "aiedash.board.v1";
 const K_MATURITY = "aima.history.v1"; // written by Appendix A
 
 const BANDS = [
-  { name:"Early", min:0, color:"#8a94a6" },
-  { name:"Developing", min:40, color:"#3f97a6" },
-  { name:"Advancing", min:60, color:"#2563eb" },
-  { name:"Mature", min:80, color:"#0a2540" },
+  { name:"Foundational", min:0, color:"#8a94a6" },
+  { name:"Building", min:40, color:"#3f97a6" },
+  { name:"Delivering", min:60, color:"#2563eb" },
+  { name:"Sustained", min:80, color:"#0a2540" },
 ];
 
-/* worked example — mirrors the book's dashboard figure */
+/* worked example — the illustrative enterprise in Figure 13.1 of the book */
 function sample(){ return {
-  org:"Sample Organization",
+  org:"Illustrative Enterprise",
   period:"As of Q3 2026",
   status:"ontrack",
-  statusNote:"Strong adoption momentum, value accruing, and a growing pipeline of use cases.",
+  statusNote:"Decision requested: fund two more use cases.",
   groups:[
-    { title:"Program health", subtitle:"Adoption foundation", metrics:[
-      { label:"License utilization", value:"78", unit:"%", delta:"+12% vs last month", dir:"up", history:"60,64,68,72,74,78" },
-      { label:"Weekly active users", value:"62", unit:"%", delta:"+18% vs last month", dir:"up", history:"40,44,50,54,58,62" },
-      { label:"Enablement coverage", value:"85", unit:"%", delta:"No change vs last month", dir:"flat", history:"85,85,85,85,85,85" },
+    { title:"Program health", subtitle:"Is the program functioning?", metrics:[
+      { label:"Weekly active users", value:"62", unit:"%", delta:"Up from 35% six months ago", dir:"up", history:"35,39,44,51,57,62" },
+      { label:"License utilization", value:"84", unit:"%", delta:"Licensed employees who have logged in", dir:"none", history:"" },
+      { label:"Enablement coverage", value:"78", unit:"%", delta:"Target workforce trained", dir:"none", history:"" },
     ]},
-    { title:"Value delivered", subtitle:"Business outcomes", metrics:[
-      { label:"Hours saved", value:"12,400", unit:"/week", delta:"+28% vs last month", dir:"up", history:"7000,8200,9500,10800,11600,12400" },
-      { label:"Cycle time improvement", value:"34", unit:"%", delta:"+11% vs last month", dir:"up", history:"18,22,26,29,31,34" },
-      { label:"Cost reduction", value:"$2.1M", unit:"est.", delta:"+19% vs last month", dir:"up", history:"0.9,1.2,1.5,1.7,1.9,2.1" },
+    { title:"Value delivered", subtitle:"Is it producing results?", metrics:[
+      { label:"Hours saved", value:"2,600 to 3,600", unit:"/week", delta:"Midpoint 3,100, attribution-adjusted", dir:"none", history:"" },
+      { label:"Cycle time, key workflows", value:"12% to 18%", unit:"", delta:"Faster than same-period work without AI", dir:"none", history:"" },
+      { label:"Realized value, annualized", value:"$1.9M to $2.6M", unit:"", delta:"Assumes 30% of freed time is redeployed", dir:"none", history:"" },
     ]},
-    { title:"Leading indicators", subtitle:"Engagement and pipeline", metrics:[
-      { label:"Champion network", value:"48", unit:"active", delta:"+14% vs last month", dir:"up", history:"30,34,38,41,45,48" },
-      { label:"Use case pipeline", value:"23", unit:"pending", delta:"No change vs last month", dir:"flat", history:"22,23,22,23,23,23" },
-      { label:"Feature adoption", value:"Trending up", unit:"", delta:"+16% vs last month", dir:"up", history:"50,54,58,60,63,66" },
+    { title:"Leading indicators", subtitle:"Where is it heading?", metrics:[
+      { label:"Active champions", value:"86", unit:"of 100", delta:"Down 4 since last quarter", dir:"down", history:"" },
+      { label:"Enablement completion", value:"71", unit:"%", delta:"Role-specific modules", dir:"none", history:"" },
+      { label:"New use cases", value:"5", unit:"approved", delta:"9 in the pipeline", dir:"none", history:"" },
     ]},
   ]
 }; }
@@ -96,6 +96,7 @@ function spark(historyStr, dir){
     <circle cx="${lx}" cy="${ly}" r="2.6" fill="${color}"/></svg>`;
 }
 function deltaHtml(m){
+  if(m.dir==="none") return `<span class="delta flat">${esc(m.delta||"")}</span>`;
   const arrow = m.dir==="up" ? "&#9650;" : m.dir==="down" ? "&#9660;" : "&#8212;";
   return `<span class="delta ${esc(m.dir||"flat")}">${arrow} ${esc(m.delta||"")}</span>`;
 }
@@ -114,7 +115,7 @@ function maturityStrip(){
   const band = [...BANDS].reverse().find(b=>pct>=b.min) || BANDS[0];
   return `<div class="maturity-strip">
     <span class="big">${pct}%</span>
-    <span class="bandtag" style="background:${band.color}">${esc(last.band||band.name)}</span>
+    <span class="bandtag" style="background:${band.color}">${esc(band.name)}</span>
     <span class="meta">Program maturity, from your Appendix A assessment on ${new Date(last.date).toLocaleDateString()}.</span>
     <a class="btn btn-ghost btn-small" href="../appendix-a/index.html">Re-run assessment</a></div>`;
 }
@@ -202,6 +203,7 @@ function renderEditor(){
                     <option value="up" ${m.dir==="up"?"selected":""}>Up</option>
                     <option value="flat" ${m.dir==="flat"?"selected":""}>Flat</option>
                     <option value="down" ${m.dir==="down"?"selected":""}>Down</option>
+                    <option value="none" ${m.dir==="none"?"selected":""}>Note only</option>
                   </select></div>
               </div>
               <div class="field"><label>History (comma-separated)</label><textarea data-g="${gi}" data-m="${mi}" data-f="history">${esc(m.history)}</textarea></div>

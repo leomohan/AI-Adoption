@@ -41,18 +41,22 @@ const K_A = "aima.history.v1";
 const K_B = "aiedash.board.v1";
 
 function defaultModel(){ return {
-  users:5000, adoption:60, hours:1, loaded:60, attribution:70, otherBenefit:0,
-  horizon:36, ramp:12,
-  licensePerUser:360, infra:300000, support:200000, enablementAnnual:250000, oneTime:1200000
+  /* the illustrative enterprise behind Figures 13.1, 17.1 and 17.2 of the book:
+     1.25 reported hours x 80% attribution = one hour per active user per week */
+  users:5000, adoption:62, hours:1.25, weeks:48, loaded:50, attribution:80, realized:30, otherBenefit:0,
+  horizon:36, ramp:11.5,
+  licensePerUser:84, infra:180000, support:140000, enablementAnnual:220000, oneTime:520000, spread:6
 }; }
+/* models saved before these inputs existed keep the assumptions they were built on */
+function upgrade(m){ return m ? Object.assign({ weeks:52, realized:100, spread:0 }, m) : null; }
 function sampleTracker(){ return { rows:[
-  { period:"Q1", planBen:300000, actBen:260000, planCost:1650000, actCost:1690000, notes:"Launch quarter; onboarding ramp." },
-  { period:"Q2", planBen:750000, actBen:720000, planCost:900000, actCost:880000, notes:"Champions active; usage climbing." },
-  { period:"Q3", planBen:1250000, actBen:1360000, planCost:900000, actCost:870000, notes:"Two functions live; attribution study done." },
-  { period:"Q4", planBen:1650000, actBen:1780000, planCost:900000, actCost:900000, notes:"Value ahead of plan." },
+  { period:"Q1", planBen:70000, actBen:60000, planCost:500000, actCost:515000, notes:"Launch quarter; onboarding ramp." },
+  { period:"Q2", planBen:220000, actBen:210000, planCost:500000, actCost:490000, notes:"Champions active; usage climbing." },
+  { period:"Q3", planBen:365000, actBen:395000, planCost:240000, actCost:235000, notes:"Two functions live; attribution study done." },
+  { period:"Q4", planBen:510000, actBen:545000, planCost:240000, actCost:240000, notes:"Value ahead of plan." },
 ]}; }
 
-let model = load(K_MODEL, null) || defaultModel();
+let model = upgrade(load(K_MODEL, null)) || defaultModel();
 let tracker = load(K_TRK, null) || sampleTracker();
 let tab = "calc";
 const app = document.getElementById("app");
@@ -74,8 +78,8 @@ function compute(m, o){
   const g = f => (o[f]!=null ? o[f] : m[f]);
   const costMult = o.costMult!=null ? o.costMult : 1;
   const active = g("users") * g("adoption")/100;
-  const grossAnnual = active * g("hours") * 52 * g("loaded");
-  const attributable = grossAnnual * g("attribution")/100;
+  const grossAnnual = active * g("hours") * g("weeks") * g("loaded");
+  const attributable = grossAnnual * g("attribution")/100 * g("realized")/100;
   const totalAnnualBenefit = attributable + g("otherBenefit");
   const annualRecurring = (g("users")*g("licensePerUser") + g("infra") + g("support") + g("enablementAnnual")) * costMult;
   const oneTime = g("oneTime") * costMult;
@@ -83,10 +87,11 @@ function compute(m, o){
   const ramp = Math.max(1, g("ramp"));
   const monthlyFull = totalAnnualBenefit/12;
   const monthlyRecurring = annualRecurring/12;
-  let cc=oneTime, cb=0, be=null; const cost=[], ben=[];
+  const spread = Math.max(0, Math.round(g("spread")));
+  let cc=spread?0:oneTime, cb=0, be=null; const cost=[], ben=[];
   for(let t=1;t<=H;t++){
-    cc += monthlyRecurring;
-    cb += monthlyFull*Math.min(1, t/ramp);
+    cc += monthlyRecurring + (t<=spread ? oneTime/spread : 0);
+    cb = monthlyFull*(t<=ramp ? t*t/(2*ramp) : t-ramp/2);   // benefit builds evenly to full level at `ramp`
     cost.push(cc); ben.push(cb);
     if(be===null && cb>=cc) be=t;
   }
@@ -101,11 +106,12 @@ function roiWith(o){ return compute(model,o).roi; }
 function jcurve(r){
   const W=720,Hh=360,pl=64,pr=20,pt=20,pb=44, iw=W-pl-pr, ih=Hh-pt-pb;
   const H=r.H, yMax=Math.max(r.totalCost,r.totalBenefit)*1.08 || 1;
+  const net=r.ben.map((b,i)=>b-r.cost[i]), yMin=Math.min(0,...net)*1.15, span=yMax-yMin;
   const x=t=> pl + (t-0)/H*iw;
-  const y=v=> pt + ih - v/yMax*ih;
+  const y=v=> pt + ih - (v-yMin)/span*ih;
   const line=(arr,color)=>{ let d=""; for(let i=0;i<arr.length;i++){ d+=(i?" L":"M")+x(i+1).toFixed(1)+" "+y(arr[i]).toFixed(1); } return '<path d="'+d+'" fill="none" stroke="'+color+'" stroke-width="2.5" stroke-linejoin="round"/>'; };
   let grid="", i;
-  for(i=0;i<=4;i++){ const v=yMax*i/4, yy=y(v);
+  for(i=0;i<=4;i++){ const v=yMin+span*i/4, yy=y(v);
     grid+='<line x1="'+pl+'" y1="'+yy.toFixed(1)+'" x2="'+(W-pr)+'" y2="'+yy.toFixed(1)+'" stroke="#eef3fa"/>';
     grid+='<text x="'+(pl-8)+'" y="'+(yy+4).toFixed(1)+'" text-anchor="end" font-family="Inter,sans-serif" font-size="11" fill="#8a94a6">'+money(v)+'</text>';
   }
@@ -119,28 +125,29 @@ function jcurve(r){
     be='<line x1="'+bx.toFixed(1)+'" y1="'+pt+'" x2="'+bx.toFixed(1)+'" y2="'+(pt+ih)+'" stroke="#0a2540" stroke-width="1" stroke-dasharray="4 4"/>'+
        '<text x="'+bx.toFixed(1)+'" y="'+(pt-6)+'" text-anchor="middle" font-family="Inter,sans-serif" font-size="11" font-weight="600" fill="#0a2540">Break-even, month '+r.breakeven+'</text>';
   }
-  return '<svg class="chart" viewBox="0 0 '+W+' '+Hh+'" role="img" aria-label="Cumulative cost and benefit over time">'+
+  return '<svg class="chart" viewBox="0 0 '+W+' '+Hh+'" role="img" aria-label="Cumulative cost, cumulative benefit, and net position over time">'+
     grid+xt+
-    '<line x1="'+pl+'" y1="'+(pt+ih)+'" x2="'+(W-pr)+'" y2="'+(pt+ih)+'" stroke="#cdd6e2"/>'+
-    line(r.cost,"#b06f12")+line(r.ben,"#0e9f8e")+be+
+    '<line x1="'+pl+'" y1="'+y(0).toFixed(1)+'" x2="'+(W-pr)+'" y2="'+y(0).toFixed(1)+'" stroke="#8a94a6"/>'+
+    line(r.cost,"#b06f12")+line(r.ben,"#0e9f8e")+line(net,"#0a2540")+be+
     '<text x="'+(pl+iw/2)+'" y="'+(Hh-6)+'" text-anchor="middle" font-family="Inter,sans-serif" font-size="12" fill="#5a6472">Months</text>'+
     '</svg>';
 }
 
 /* ---------------- tornado chart ---------------- */
+/* the four assumptions in Figure 17.2, at the book's ranges, plus two more */
 const TORNADO=[
-  {key:"adoption", label:"Adoption rate", lo:-0.30, hi:0.30},
-  {key:"hours", label:"Productivity per user", lo:-0.30, hi:0.30},
-  {key:"ramp", label:"Benefit timeline", lo:-0.40, hi:0.40},
-  {key:"attribution", label:"Attribution rate", lo:-0.20, hi:0.20},
-  {key:"tco", label:"Total cost of ownership", lo:-0.20, hi:0.20},
+  {key:"adoption", label:"Adoption rate", lo:-0.274, hi:0.21},
+  {key:"hours", label:"Productivity per user", lo:-0.25, hi:0.20},
+  {key:"ramp", label:"Benefit timeline", lo:-0.304, hi:0.739},
+  {key:"attribution", label:"Attribution rate", lo:-0.10, hi:0.10},
+  {key:"tco", label:"Total cost of ownership", lo:-0.10, hi:0.20},
   {key:"loaded", label:"Loaded hourly cost", lo:-0.10, hi:0.10},
 ];
 function tornadoData(base){
   return TORNADO.map(v=>{
     let a,b;
     if(v.key==="tco"){ a=roiWith({costMult:1+v.lo}); b=roiWith({costMult:1+v.hi}); }
-    else { a=roiWith({[v.key]: model[v.key]*(1+v.lo)}); b=roiWith({[v.key]: model[v.key]*(1+v.hi)}); }
+    else { a=roiWith({[v.key]: model[v.key]*(1+v.lo)}); b=roiWith({[v.key]: v.key==="adoption"||v.key==="attribution" ? Math.min(100, model[v.key]*(1+v.hi)) : model[v.key]*(1+v.hi)}); }
     const lo=Math.min(a,b), hi=Math.max(a,b);
     return {label:v.label, lo, hi, span:hi-lo};
   }).sort((x,y)=>y.span-x.span);
@@ -173,10 +180,12 @@ function tornado(base){
 }
 
 /* ---------------- context strip ---------------- */
+const BANDS=[["Sustained",80],["Delivering",60],["Building",40],["Foundational",0]];
+function bandFor(p){ return BANDS.find(b=>Math.round(p)>=b[1])[0]; }
 function contextStrip(){
   const aHist=load(K_A,[]); const b=load(K_B,null);
   let parts=[];
-  if(Array.isArray(aHist)&&aHist.length){ const l=aHist[aHist.length-1]; parts.push('Appendix A maturity: <b>'+Math.round(l.compositePct)+'% '+esc(l.band||"")+'</b>'); }
+  if(Array.isArray(aHist)&&aHist.length){ const l=aHist[aHist.length-1]; parts.push('Appendix A maturity: <b>'+Math.round(l.compositePct)+'% '+bandFor(l.compositePct)+'</b>'); }
   let wau=null;
   if(b&&Array.isArray(b.groups)){ b.groups.forEach(g=>g.metrics&&g.metrics.forEach(m=>{ if(/weekly active/i.test(m.label)) wau=num(m.value); })); }
   if(wau!=null) parts.push('Appendix B weekly active users: <b>'+wau+'%</b>');
@@ -207,9 +216,11 @@ function calcHtml(){
     '<div class="input-group"><h3>Program</h3>'+
       field("Licensed (target) users","users")+
       field("Adoption rate","adoption","% of target users active")+
-      field("Hours saved per active user / week","hours")+
+      field("Hours saved per active user / week","hours","before attribution")+
+      field("Working weeks / year","weeks")+
       field("Loaded hourly cost","loaded","$ per hour")+
       field("Benefit attribution rate","attribution","% credited to AI")+
+      field("Freed time redeployed","realized","% put to higher-value work")+
       field("Other annual benefit","otherBenefit","$ already attributable")+
       field("Analysis horizon","horizon","months")+
       field("Months to full benefit","ramp","ramp")+
@@ -217,9 +228,10 @@ function calcHtml(){
     '<div class="input-group"><h3>Costs</h3>'+
       field("License cost per user / year","licensePerUser","$")+
       field("Infrastructure / year","infra","$")+
-      field("Support / year","support","$")+
+      field("Personnel, support & governance / year","support","$")+
       field("Ongoing enablement / year","enablementAnnual","$")+
       field("One-time implementation & enablement","oneTime","$")+
+      field("Months to spend one-time cost","spread","0 = all at launch")+
     '</div></section>'+
     '<section id="results">'+resultsHtml()+'</section></div>';
 }
@@ -234,10 +246,10 @@ function resultsHtml(){
     '<div class="kpi"><div class="k">Benefit at full run-rate</div><div class="v">'+money(r.totalAnnualBenefit)+'<small> / yr</small></div></div>'+
   '</div>'+
   '<p class="callout">You license <b>'+Math.round(model.users).toLocaleString()+'</b> seats but only <b>'+Math.round(r.active).toLocaleString()+'</b> are active at '+model.adoption+'% adoption. The '+Math.round(r.unusedSeats).toLocaleString()+' unused seats cost about <b>'+money(r.unusedCost)+'/year</b> — raising adoption is usually cheaper than buying value elsewhere.</p>'+
-  '<div class="chart-card"><h3>The investment J-curve</h3><p class="sub">Cumulative cost and benefit over the analysis horizon. Costs are front-loaded; benefits accrue as adoption ramps.</p>'+
+  '<div class="chart-card"><h3>The investment J-curve</h3><p class="sub">Cumulative cost and benefit over the analysis horizon. Costs are front-loaded; benefits accrue as adoption ramps. The net position is the J-curve.</p>'+
     jcurve(r)+
-    '<div class="legend"><span><i style="background:#b06f12"></i>Cumulative cost</span><span><i style="background:#0e9f8e"></i>Cumulative benefit</span></div></div>'+
-  '<div class="chart-card"><h3>ROI sensitivity</h3><p class="sub">How the '+r.H+'-month ROI moves when each assumption is varied across a plausible range, holding the others at base. The widest bars are where value is won or lost.</p>'+
+    '<div class="legend"><span><i style="background:#b06f12"></i>Cumulative cost</span><span><i style="background:#0e9f8e"></i>Cumulative benefit</span><span><i style="background:#0a2540"></i>Net position</span></div></div>'+
+  '<div class="chart-card"><h3>ROI sensitivity</h3><p class="sub">How the '+r.H+'-month ROI moves when each assumption is varied across a plausible range, holding the others at base. The widest bars are where value is won or lost. The share of freed time redeployed is held fixed here and matters just as much; test it in the inputs.</p>'+
     tornado(r.roi)+'</div>'+
   '<div class="dash-actions no-print">'+
     '<button class="btn btn-ghost btn-small" data-act="print">Export to PDF</button>'+

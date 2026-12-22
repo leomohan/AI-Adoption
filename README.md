@@ -16,7 +16,9 @@ Built to run for free on **GitHub Pages** with no server, no database, and no bu
 Appendix A scores an organization across the book's five Maturity-Scorecard
 dimensions — Leadership (20%), Adoption (25%), Usage (20%), Productivity (20%),
 Governance (15%) — and reports a weighted composite mapped to four bands:
-**Early (0–40) · Developing (40–59) · Advancing (60–79) · Mature (80–100).**
+**Foundational (below 40) · Building (40–59) · Delivering (60–79) · Sustained (80–100).**
+Bands describe the whole program; the level names (Initial to Optimized) describe a
+single dimension. The two sets are kept separate, as in Chapter 19 of the book.
 
 ## How it works
 
@@ -33,8 +35,10 @@ Governance (15%) — and reports a weighted composite mapped to four bands:
 ├── index.html            # landing page linking to each appendix
 ├── assets/
 │   └── style.css         # shared design system for every tool
-├── appendix-a/
-│   └── index.html        # the AI Adoption Maturity Assessment
+├── appendix-a/index.html  # AI Adoption Maturity Assessment   (book: Chapter 19)
+├── appendix-b/index.html  # Executive Dashboard               (book: Chapter 13)
+├── appendix-c/index.html  # AI Agent Reporting Templates      (book: Chapters 11, 14 to 16)
+├── appendix-d/index.html  # Value Realization Framework       (book: Chapter 17)
 └── README.md
 ```
 
@@ -72,7 +76,8 @@ Everything is in `appendix-a/index.html`:
 - **Dimensions and weights** — edit the `DIMS` array (`weight` values should sum
   to 1). The `advice` text appears when a dimension is one of the two lowest.
 - **Bands and level names** — edit `BANDS` and `LEVELS`. Keep these aligned with
-  Chapter 17 of the book so the tool and the text agree.
+  Chapter 19 of the book so the tool and the text agree. Appendices B and D hold
+  their own copies of the band names, so change all three together.
 
 ## Attribution and licence
 
@@ -81,20 +86,13 @@ Leomohan Publications. Add your chosen licence here before publishing
 (for example, a permissive licence for the code and an "all rights reserved"
 notice for the book content and question set).
 
-## Roadmap
-
-- Appendix B — executive dashboard templates (mirrors the book's dashboard figure).
-- Appendix C — agent reporting templates.
-- Appendix D — ROI calculators and tracking sheets (cost of ownership, attribution,
-  the investment J-curve, sensitivity analysis).
-
 ## Customizing Appendix B
 
 Everything is in `appendix-b/index.html`:
 
-- The opening board is the `sample()` object — edit it to change the default
+- The opening board is the `sample()` object and reproduces Figure 13.1 — edit it to change the default
   worked example, or just use the in-page **Edit dashboard** button.
-- Metrics carry a value, unit, a change note, a direction (up/flat/down), and an
+- Metrics carry a value, unit, a change note, a direction (up/flat/down, or a note with no arrow), and an
   optional comma-separated `history` that draws the sparkline.
 - The dashboard reads the latest **Appendix A** score from the same browser and
   shows it in the maturity strip, so the two tools stay connected.
@@ -122,12 +120,14 @@ Everything is in `appendix-c/index.html`:
 Everything is in `appendix-d/index.html`, split into two tabs:
 
 - **Value calculator** — enter program inputs (users, adoption, hours saved,
-  loaded cost, attribution) and costs (per-user licences, infrastructure, support,
-  enablement, one-time implementation). It computes ROI, net value, payback, and
+  working weeks, loaded cost, attribution, share of freed time redeployed) and costs
+  (per-user licences, infrastructure, personnel and governance, enablement, one-time
+  implementation). It computes ROI, net value, payback, and
   full-run-rate benefit, plots a **J-curve** from the actual monthly series (so the
   break-even is calculated, not drawn), and runs a **tornado sensitivity** across a
-  plausible range for each assumption. Edit `defaultModel()` to change the opening
-  example, or `TORNADO` to change the sensitivity ranges.
+  plausible range for each assumption. The opening example is the illustrative enterprise in
+  Figures 17.1 and 17.2: 65% ROI over 36 months, break-even at month 15. Edit
+  `defaultModel()` to change it, or `TORNADO` to change the sensitivity ranges.
 - **Value tracker** — log planned vs actual benefit and cost by period; it totals
   the columns and shows net variance. Edit `sampleTracker()` for the seed rows.
 

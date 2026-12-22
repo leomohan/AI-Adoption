@@ -70,7 +70,7 @@ const QUESTIONS = [
   ["adoption","We ran a structured readiness assessment before rolling AI out to employees."],
   ["adoption","New users receive role-specific onboarding, not just a generic launch announcement."],
   ["adoption","We have an active AI champion network embedded across business units."],
-  ["adoption","Our enablement program has tiered tracks (awareness, standard, advanced) for different users."],
+  ["adoption","Our enablement program has tiered tracks (awareness, role-specific, advanced) for different users."],
   ["adoption","Employees understand why AI is being introduced and what it means for their work."],
   ["adoption","We use a recognized change-management approach (such as ADKAR) for AI adoption."],
   ["adoption","Feedback channels let employees raise issues and shape how AI tools are used."],
@@ -113,10 +113,10 @@ const QUESTIONS = [
 ].map((q,i)=>({ id:"q"+(i+1), dim:q[0], text:q[1] }));
 
 const BANDS = [
-  { name:"Early",      min:0,  color:"#8a94a6", say:"Your program is in its earliest stage. The foundations — sponsorship, enablement, and measurement — are not yet consistently in place." },
-  { name:"Developing", min:40, color:"#3f97a6", say:"Your program is developing. Some dimensions are taking hold, but the practice is not yet even across the organization." },
-  { name:"Advancing",  min:60, color:"#2563eb", say:"Your program is advancing. Adoption and value are real; the gaps are now specific rather than systemic." },
-  { name:"Mature",     min:80, color:"#0a2540", say:"Your program is mature. AI is embedded, measured, and governed — the work now is to sustain and extend it." },
+  { name:"Foundational", min:0,  color:"#8a94a6", say:"Your program is in its earliest stage. The foundations — sponsorship, enablement, and measurement — are not yet consistently in place." },
+  { name:"Building",     min:40, color:"#3f97a6", say:"Your program is still being built. Some dimensions are taking hold, but the practice is not yet even across the organization." },
+  { name:"Delivering",   min:60, color:"#2563eb", say:"Your program is delivering. Adoption and value are real; the gaps are now specific rather than systemic." },
+  { name:"Sustained",    min:80, color:"#0a2540", say:"Your program is generating sustained value. AI is embedded, measured, and governed — the work now is to sustain and extend it." },
 ];
 const LEVELS = [
   { max:1.8, name:"Initial" }, { max:2.6, name:"Developing" },
@@ -149,7 +149,7 @@ function score(){
     return { ...d, raw, pct, level };
   });
   const compositePct = dims.reduce((a,d)=>a + d.pct*d.weight, 0);
-  const band = [...BANDS].reverse().find(b=>compositePct>=b.min);
+  const band = [...BANDS].reverse().find(b=>Math.round(compositePct)>=b.min);
   return { dims, compositePct, band };
 }
 
