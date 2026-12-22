@@ -128,6 +128,8 @@ Everything is in `appendix-d/index.html`, split into two tabs:
   plausible range for each assumption. The opening example is the illustrative enterprise in
   Figures 17.1 and 17.2: 65% ROI over 36 months, break-even at month 15. Edit
   `defaultModel()` to change it, or `TORNADO` to change the sensitivity ranges.
+  Readers can pick a currency (the `CURRENCIES` list). This changes the symbol only
+  and never converts amounts; a notice lists any amounts still at the dollar examples.
 - **Value tracker** — log planned vs actual benefit and cost by period; it totals
   the columns and shows net variance. Edit `sampleTracker()` for the seed rows.
 

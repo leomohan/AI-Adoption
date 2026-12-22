@@ -41,6 +41,7 @@ const K_A = "aima.history.v1";
 const K_B = "aiedash.board.v1";
 
 function defaultModel(){ return {
+  currency:"USD",
   /* the illustrative enterprise behind Figures 13.1, 17.1 and 17.2 of the book:
      1.25 reported hours x 80% attribution = one hour per active user per week */
   users:5000, adoption:62, hours:1.25, weeks:48, loaded:50, attribution:80, realized:30, otherBenefit:0,
@@ -48,7 +49,7 @@ function defaultModel(){ return {
   licensePerUser:84, infra:180000, support:140000, enablementAnnual:220000, oneTime:520000, spread:6
 }; }
 /* models saved before these inputs existed keep the assumptions they were built on */
-function upgrade(m){ return m ? Object.assign({ weeks:52, realized:100, spread:0 }, m) : null; }
+function upgrade(m){ return m ? Object.assign({ currency:"USD", weeks:52, realized:100, spread:0 }, m) : null; }
 function sampleTracker(){ return { rows:[
   { period:"Q1", planBen:70000, actBen:60000, planCost:500000, actCost:515000, notes:"Launch quarter; onboarding ramp." },
   { period:"Q2", planBen:220000, actBen:210000, planCost:500000, actCost:490000, notes:"Champions active; usage climbing." },
@@ -66,11 +67,21 @@ function saveModel(){ try{ localStorage.setItem(K_MODEL, JSON.stringify(model));
 function saveTracker(){ try{ localStorage.setItem(K_TRK, JSON.stringify(tracker)); }catch(e){} }
 function esc(s){ return String(s==null?"":s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c])); }
 function num(v){ const n=parseFloat(String(v).replace(/[, ]/g,"")); return isNaN(n)?0:n; }
-function money(n){ const s=n<0?"\u2212":""; n=Math.abs(n);
-  if(n>=1e9) return s+"$"+(n/1e9).toFixed(2)+"B";
-  if(n>=1e6) return s+"$"+(n/1e6).toFixed(2)+"M";
-  if(n>=1e3) return s+"$"+Math.round(n/1e3)+"K";
-  return s+"$"+Math.round(n); }
+/* display only: choosing a currency changes the symbol and converts nothing */
+const CURRENCIES=[
+  ["USD","$","US dollar"],["AED","AED ","UAE dirham"],["AUD","A$","Australian dollar"],["BHD","BHD ","Bahraini dinar"],
+  ["BRL","R$","Brazilian real"],["CAD","C$","Canadian dollar"],["CHF","CHF ","Swiss franc"],["CNY","CN\u00a5","Chinese yuan"],
+  ["EGP","EGP ","Egyptian pound"],["EUR","\u20ac","Euro"],["GBP","\u00a3","British pound"],["INR","\u20b9","Indian rupee"],
+  ["JPY","\u00a5","Japanese yen"],["KES","KES ","Kenyan shilling"],["KWD","KWD ","Kuwaiti dinar"],["MYR","RM ","Malaysian ringgit"],
+  ["NGN","\u20a6","Nigerian naira"],["OMR","OMR ","Omani rial"],["QAR","QAR ","Qatari riyal"],["SAR","SAR ","Saudi riyal"],
+  ["SGD","S$","Singapore dollar"],["ZAR","R ","South African rand"]];
+function curCode(){ return CURRENCIES.some(c=>c[0]===model.currency) ? model.currency : "USD"; }
+function cur(){ return CURRENCIES.find(c=>c[0]===curCode())[1]; }
+function money(n){ const s=(n<0?"\u2212":"")+cur(); n=Math.abs(n);
+  if(n>=1e9) return s+(n/1e9).toFixed(2)+"B";
+  if(n>=1e6) return s+(n/1e6).toFixed(2)+"M";
+  if(n>=1e3) return s+Math.round(n/1e3)+"K";
+  return s+Math.round(n); }
 
 /* ---------------- model math ---------------- */
 function compute(m, o){
@@ -104,7 +115,7 @@ function roiWith(o){ return compute(model,o).roi; }
 
 /* ---------------- J-curve chart ---------------- */
 function jcurve(r){
-  const W=720,Hh=360,pl=64,pr=20,pt=20,pb=44, iw=W-pl-pr, ih=Hh-pt-pb;
+  const W=720,Hh=360,pl=82,pr=20,pt=20,pb=44, iw=W-pl-pr, ih=Hh-pt-pb;
   const H=r.H, yMax=Math.max(r.totalCost,r.totalBenefit)*1.08 || 1;
   const net=r.ben.map((b,i)=>b-r.cost[i]), yMin=Math.min(0,...net)*1.15, span=yMax-yMin;
   const x=t=> pl + (t-0)/H*iw;
@@ -212,32 +223,43 @@ function renderTab(){ document.getElementById("tabbody").innerHTML = tab==="calc
 function field(label,key,hint){ return '<div class="field"><label>'+label+(hint?' <span class="hint">'+hint+'</span>':'')+'</label>'+
   '<input inputmode="decimal" data-k="'+key+'" value="'+esc(model[key])+'"></div>'; }
 function calcHtml(){
-  return '<div class="calc-grid"><section class="inputs">'+
+  return '<p class="trk-intro">These are example figures. Replace them with your own local rates, in your own currency. Labor and license costs vary widely by region, and the result is only as good as the rates you enter.</p>'+
+    '<div class="calc-grid"><section class="inputs">'+
+    '<div class="input-group"><div class="field"><label for="curSel">Currency <span class="hint">changes the symbol only; amounts are not converted</span></label>'+
+      '<select id="curSel" data-cur>'+CURRENCIES.map(c=>'<option value="'+c[0]+'"'+(c[0]===curCode()?" selected":"")+'>'+c[0]+' \u2013 '+c[2]+'</option>').join("")+'</select></div></div>'+
     '<div class="input-group"><h3>Program</h3>'+
       field("Licensed (target) users","users")+
       field("Adoption rate","adoption","% of target users active")+
       field("Hours saved per active user / week","hours","before attribution")+
       field("Working weeks / year","weeks")+
-      field("Loaded hourly cost","loaded","$ per hour")+
+      field("Loaded hourly cost","loaded",cur().trim()+" per hour: salary, benefits, overhead")+
       field("Benefit attribution rate","attribution","% credited to AI")+
       field("Freed time redeployed","realized","% put to higher-value work")+
-      field("Other annual benefit","otherBenefit","$ already attributable")+
+      field("Other annual benefit","otherBenefit",cur().trim()+", already attributable")+
       field("Analysis horizon","horizon","months")+
       field("Months to full benefit","ramp","ramp")+
     '</div>'+
     '<div class="input-group"><h3>Costs</h3>'+
-      field("License cost per user / year","licensePerUser","$")+
-      field("Infrastructure / year","infra","$")+
-      field("Personnel, support & governance / year","support","$")+
-      field("Ongoing enablement / year","enablementAnnual","$")+
-      field("One-time implementation & enablement","oneTime","$")+
+      field("License cost per user / year","licensePerUser",cur().trim())+
+      field("Infrastructure / year","infra",cur().trim())+
+      field("Personnel, support & governance / year","support",cur().trim())+
+      field("Ongoing enablement / year","enablementAnnual",cur().trim())+
+      field("One-time implementation & enablement","oneTime",cur().trim())+
       field("Months to spend one-time cost","spread","0 = all at launch")+
     '</div></section>'+
     '<section id="results">'+resultsHtml()+'</section></div>';
 }
+/* a new symbol on unchanged dollar examples would give a misleading ROI, so say which remain */
+function currencyWarning(){
+  if(curCode()==="USD") return "";
+  const d=defaultModel(), names={loaded:"loaded hourly cost",licensePerUser:"license cost",infra:"infrastructure",support:"personnel, support and governance",enablementAnnual:"ongoing enablement",oneTime:"one-time cost"};
+  const left=Object.keys(names).filter(k=>num(model[k])===d[k]).map(k=>names[k]);
+  if(!left.length) return "";
+  return '<p class="callout" role="status"><b>Check your amounts.</b> You chose '+curCode()+', but these still hold the US dollar examples: '+left.join(", ")+'. Results mix currencies until you replace them.</p>';
+}
 function resultsHtml(){
   const r=compute(model);
-  return '<div class="kpis">'+
+  return currencyWarning()+'<div class="kpis">'+
     '<div class="kpi hero"><div class="k">Return on investment ('+r.H+' months)</div><div class="v">'+Math.round(r.roi)+'%</div></div>'+
     '<div class="kpi'+(r.net<0?" neg":"")+'"><div class="k">Net value</div><div class="v">'+money(r.net)+'</div></div>'+
     '<div class="kpi"><div class="k">Payback</div><div class="v">'+(r.breakeven?("Month "+r.breakeven):"Not within horizon")+'</div></div>'+
@@ -300,10 +322,10 @@ function trackHtml(){
 
 /* ---------------- exports ---------------- */
 function download(name,text,type){ const b=new Blob([text],{type}),u=URL.createObjectURL(b),a=document.createElement("a"); a.href=u;a.download=name;a.click(); setTimeout(()=>URL.revokeObjectURL(u),1000); }
-function calcCsv(){ const r=compute(model); const rows=[["Month","Cumulative cost","Cumulative benefit","Cumulative net"]];
+function calcCsv(){ const r=compute(model); const rows=[["Month","Cumulative cost ("+curCode()+")","Cumulative benefit ("+curCode()+")","Cumulative net ("+curCode()+")"]];
   for(let i=0;i<r.cost.length;i++) rows.push([i+1, Math.round(r.cost[i]), Math.round(r.ben[i]), Math.round(r.ben[i]-r.cost[i])]);
   return rows.map(x=>x.join(",")).join("\r\n"); }
-function trackCsv(){ const rows=[["Period","Planned benefit","Actual benefit","Planned cost","Actual cost","Net variance","Notes"]];
+function trackCsv(){ const rows=[["Period","Planned benefit ("+curCode()+")","Actual benefit ("+curCode()+")","Planned cost ("+curCode()+")","Actual cost ("+curCode()+")","Net variance ("+curCode()+")","Notes"]];
   tracker.rows.forEach(r=>{ const v=(num(r.actBen)-num(r.actCost))-(num(r.planBen)-num(r.planCost));
     rows.push([r.period,num(r.planBen),num(r.actBen),num(r.planCost),num(r.actCost),Math.round(v),'"'+String(r.notes||"").replace(/"/g,'""')+'"']); });
   return rows.map(x=>x.join(",")).join("\r\n"); }
@@ -327,6 +349,10 @@ function refreshTrackerTotals(){
   if(tf){ tf.children[1].textContent=money(t.pb); tf.children[2].textContent=money(t.ab); tf.children[3].textContent=money(t.pc); tf.children[4].textContent=money(t.ac);
     tf.children[5].className="num "+(v>=0?"var-pos":"var-neg"); tf.children[5].textContent=(v>=0?"+":"")+money(v); }
 }
+app.addEventListener("change", e=>{
+  const c=e.target.closest("[data-cur]"); if(!c) return;
+  model.currency=c.value; saveModel(); renderTab(); const s=document.getElementById("curSel"); if(s) s.focus();
+});
 app.addEventListener("click", e=>{
   const tb=e.target.closest("[data-tab]"); if(tb){ tab=tb.dataset.tab; render(); return; }
   const uw=e.target.closest("[data-use-wau]"); if(uw){ model.adoption=num(uw.dataset.useWau); saveModel(); tab="calc"; render(); return; }
